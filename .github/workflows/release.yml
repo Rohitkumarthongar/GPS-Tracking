@@ -6,6 +6,9 @@ on:
       - 'v*'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,10 +28,13 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Decode Keystore (Optional for Signed Release)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+      - name: Decode Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > app/release-key.jks
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > app/release-key.jks
+          fi
 
       - name: Build Release APK
         env:
@@ -40,8 +46,7 @@ jobs:
       - name: Rename APK
         run: |
           APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          VERSION_NAME=${GITHUB_REF_NAME:-"dev"}
-          cp "$APK_PATH" "gps-map-camera-${VERSION_NAME}.apk"
+          cp "$APK_PATH" "gps-map-camera-${GITHUB_REF_NAME}.apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -54,5 +59,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: gps-map-camera-*.apk
+          generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
