@@ -13,6 +13,7 @@ import android.text.TextPaint
 import java.util.Locale
 
 object WatermarkGenerator {
+    private const val STAMP_SCALE = 0.70f
 
     fun applyWatermark(
         source: Bitmap,
@@ -84,22 +85,19 @@ object WatermarkGenerator {
         val cardBottom = height - outerMargin
         val cardTop = cardBottom - cardHeight
 
+        // Keep the existing inset while scaling the whole stamp, not the photo.
+        canvas.save()
+        canvas.scale(STAMP_SCALE, STAMP_SCALE, rightCardRight, cardBottom)
+
         // 1. Draw Left Map Thumbnail with rounded corners
         val mapRect = RectF(outerMargin, cardTop, outerMargin + cardHeight, cardBottom)
-        val scaledMap = Bitmap.createScaledBitmap(
-            mapThumbnail,
-            cardHeight.toInt(),
-            cardHeight.toInt(),
-            true
-        )
         canvas.save()
         val clipPath = Path().apply {
             addRoundRect(mapRect, cornerRadius, cornerRadius, Path.Direction.CW)
         }
         canvas.clipPath(clipPath)
-        canvas.drawBitmap(scaledMap, mapRect.left, mapRect.top, null)
+        canvas.drawBitmap(mapThumbnail, null, mapRect, Paint(Paint.FILTER_BITMAP_FLAG))
         canvas.restore()
-        if (scaledMap != mapThumbnail) scaledMap.recycle()
 
         // 2. Draw Right Semi-Transparent Dark Card
         val actualRightCardLeft = outerMargin + cardHeight + gap
@@ -154,6 +152,7 @@ object WatermarkGenerator {
 
         drawLayoutAt(canvas, timeLayout, textX, currentY)
 
+        canvas.restore()
         return output
     }
 
